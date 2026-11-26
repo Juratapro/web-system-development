@@ -65,6 +65,12 @@ app.delete('/books/:id', (request, response) => {
   response.status(204).end();
 });
 
+const unknownEndpoint = (request, response) => {
+  response.status(404).json({ error: 'unknown endpoint' });
+};
+
+app.use(unknownEndpoint);
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
