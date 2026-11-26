@@ -23,6 +23,17 @@ app.get('/books', (request, response) => {
   response.json(books);
 });
 
+app.get('/books/:id', (request, response) => {
+  const id = Number(request.params.id);
+  const book = books.find((book) => book.id === id);
+
+  if (book) {
+    response.json(book);
+  } else {
+    response.status(404).json({ error: 'book not found' });
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
