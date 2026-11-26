@@ -34,6 +34,25 @@ app.get('/books/:id', (request, response) => {
   }
 });
 
+app.post('/books', (request, response) => {
+  const body = request.body;
+
+  if (!body || !body.title || !body.author) {
+    return response.status(400).json({ error: 'title and author are required' });
+  }
+
+  const maxId = books.length > 0 ? Math.max(...books.map((book) => book.id)) : 0;
+
+  const book = {
+    id: maxId + 1,
+    title: body.title,
+    author: body.author,
+  };
+
+  books = books.concat(book);
+  response.status(201).json(book);
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
