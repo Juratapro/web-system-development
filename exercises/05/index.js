@@ -11,6 +11,7 @@ const requestLogger = (request, response, next) => {
 
 app.use(express.json());
 app.use(requestLogger);
+app.use(express.static('public'));
 
 let books = [
   { id: 1, title: 'Don Quijote de la Mancha', author: 'Miguel de Cervantes' },
