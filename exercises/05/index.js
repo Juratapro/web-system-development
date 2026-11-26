@@ -53,6 +53,18 @@ app.post('/books', (request, response) => {
   response.status(201).json(book);
 });
 
+app.delete('/books/:id', (request, response) => {
+  const id = Number(request.params.id);
+  const book = books.find((book) => book.id === id);
+
+  if (!book) {
+    return response.status(404).json({ error: 'book not found' });
+  }
+
+  books = books.filter((book) => book.id !== id);
+  response.status(204).end();
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
