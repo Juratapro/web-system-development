@@ -1,5 +1,6 @@
 import express from 'express';
 import pool from './db/pool.js';
+import { bookSchema } from './db/bookSchema.js';
 
 const app = express();
 
@@ -19,45 +20,52 @@ app.get('/books', async (request, response) => {
   response.json(result.rows);
 });
 
-app.get('/books/:id', (request, response) => {
+app.get('/books/:id', async (request, response) => {
   const id = Number(request.params.id);
-  const book = books.find((book) => book.id === id);
 
-  if (book) {
-    response.json(book);
+  if (!Number.isInteger(id) || id > 2147483647) {
+    return response.status(404).json({ error: 'book not found' });
+  }
+
+  const result = await pool.query('SELECT * FROM books WHERE id = $1', [id]);
+
+  if (result.rows.length > 0) {
+    response.json(result.rows[0]);
   } else {
     response.status(404).json({ error: 'book not found' });
   }
 });
 
-app.post('/books', (request, response) => {
-  const body = request.body;
+app.post('/books', async (request, response) => {
+  const result = bookSchema.safeParse(request.body);
 
-  if (!body || !body.title || !body.author) {
-    return response.status(400).json({ error: 'title and author are required' });
+  if (result.error) {
+    return response.status(400).json(result.error.issues);
   }
 
-  const maxId = books.length > 0 ? Math.max(...books.map((book) => book.id)) : 0;
+  const { title, author, year } = result.data;
 
-  const book = {
-    id: maxId + 1,
-    title: body.title,
-    author: body.author,
-  };
+  const insertResult = await pool.query(
+    'INSERT INTO books (title, author, year) VALUES ($1, $2, $3) RETURNING *',
+    [title, author, year]
+  );
 
-  books = books.concat(book);
-  response.status(201).json(book);
+  response.status(201).json(insertResult.rows[0]);
 });
 
-app.delete('/books/:id', (request, response) => {
+app.delete('/books/:id', async (request, response) => {
   const id = Number(request.params.id);
-  const book = books.find((book) => book.id === id);
 
-  if (!book) {
+  if (!Number.isInteger(id) || id > 2147483647) {
     return response.status(404).json({ error: 'book not found' });
   }
 
-  books = books.filter((book) => book.id !== id);
+  const result = await pool.query('DELETE FROM books WHERE id = $1', [id]);
+
+  if (result.rowCount === 0) {
+    return response.status(404).json({ error: 'book not found' });
+  }
+
   response.status(204).end();
 });
 
@@ -66,6 +74,16 @@ const unknownEndpoint = (request, response) => {
 };
 
 app.use(unknownEndpoint);
+
+const errorHandler = (error, request, response, next) => {
+  if (error instanceof SyntaxError) {
+    return response.status(400).json({ error: 'malformatted JSON' });
+  }
+
+  next(error);
+};
+
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
