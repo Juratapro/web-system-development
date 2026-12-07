@@ -1,8 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { UserProvider } from './UserContext';
 import Layout from './components/Layout';
+import ProtectedRoute from './components/ProtectedRoute';
 import Tasks from './pages/Tasks';
+import Login from './pages/Login';
 import Register from './pages/Register';
 
 const router = createBrowserRouter([
@@ -10,7 +13,8 @@ const router = createBrowserRouter([
     path: '/',
     element: <Layout />,
     children: [
-      { index: true, element: <Tasks /> },
+      { index: true, element: <ProtectedRoute><Tasks /></ProtectedRoute> },
+      { path: 'login', element: <Login /> },
       { path: 'register', element: <Register /> },
     ],
   },
@@ -18,6 +22,8 @@ const router = createBrowserRouter([
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <UserProvider>
+      <RouterProvider router={router} />
+    </UserProvider>
   </StrictMode>
 );
