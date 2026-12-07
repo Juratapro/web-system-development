@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import pool from './db/pool.js';
 
@@ -48,6 +49,48 @@ app.post('/api/users', async (request, response) => {
 
   response.status(201).json(insertResult.rows[0]);
 });
+
+app.post('/api/login', async (request, response) => {
+  const { username, password } = request.body;
+
+  const result = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
+  const user = result.rows[0];
+
+  const passwordCorrect = user === undefined
+    ? false
+    : await bcrypt.compare(password, user.password_hash);
+
+  if (!(user && passwordCorrect)) {
+    return response.status(401).json({ error: 'invalid username or password' });
+  }
+
+  const userForToken = {
+    username: user.username,
+    id: user.id,
+  };
+
+  const token = jwt.sign(userForToken, process.env.SECRET, { expiresIn: 60 * 60 });
+
+  response.status(200).json({ token, username: user.username });
+});
+
+const checkToken = (request, response, next) => {
+  const authorization = request.get('authorization');
+
+  if (!authorization || !authorization.startsWith('Bearer ')) {
+    return response.status(401).json({ error: 'token missing' });
+  }
+
+  const token = authorization.replace('Bearer ', '');
+
+  try {
+    const decodedToken = jwt.verify(token, process.env.SECRET);
+    request.userId = decodedToken.id;
+    next();
+  } catch (error) {
+    return response.status(401).json({ error: 'token invalid' });
+  }
+};
 
 const unknownEndpoint = (request, response) => {
   response.status(404).json({ error: 'unknown endpoint' });
