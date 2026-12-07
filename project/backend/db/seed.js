@@ -1,3 +1,4 @@
+import bcrypt from 'bcrypt';
 import pool from './pool.js';
 
 const SQL = `
@@ -18,6 +19,12 @@ CREATE TABLE tasks (
 async function main() {
   console.log('seeding...');
   await pool.query(SQL);
+
+  const passwordHash = await bcrypt.hash('password123', 10);
+  await pool.query(
+    'INSERT INTO users (username, password_hash) VALUES ($1, $2)',
+    ['pepe', passwordHash]
+  );
   console.log('done');
 }
 
