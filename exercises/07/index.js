@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
+import bcrypt from 'bcrypt';
+import { z } from 'zod';
 
 const app = express();
 
@@ -14,6 +16,40 @@ app.use(express.json());
 app.use(requestLogger);
 
 const users = [];
+
+const userSchema = z.object({
+  username: z.string().min(3),
+  password: z.string().min(8),
+});
+
+app.post('/signup', async (request, response) => {
+  const result = userSchema.safeParse(request.body);
+
+  if (result.error) {
+    return response.status(400).json({ error: 'username needs 3 characters and password 8' });
+  }
+
+  const { username, password } = result.data;
+
+  const existing = users.find((user) => user.username === username);
+
+  if (existing) {
+    return response.status(409).json({ error: 'username already taken' });
+  }
+
+  const saltRounds = 10;
+  const passwordHash = await bcrypt.hash(password, saltRounds);
+
+  const user = {
+    id: users.length + 1,
+    username,
+    passwordHash,
+  };
+
+  users.push(user);
+
+  response.status(201).json({ id: user.id, username: user.username });
+});
 
 const PORT = 3000;
 app.listen(PORT, () => {
