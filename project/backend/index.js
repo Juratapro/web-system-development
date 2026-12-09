@@ -92,6 +92,104 @@ const checkToken = (request, response, next) => {
   }
 };
 
+app.get('/api/tasks', checkToken, async (request, response) => {
+  const result = await pool.query(
+    'SELECT * FROM tasks WHERE user_id = $1',
+    [request.userId]
+  );
+
+  response.json(result.rows);
+});
+
+const taskSchema = z.object({
+  title: z.string().min(1),
+});
+
+app.post('/api/tasks', checkToken, async (request, response) => {
+  const result = taskSchema.safeParse(request.body);
+
+  if (result.error) {
+    return response.status(400).json({ error: 'title is required' });
+  }
+
+  const { title } = result.data;
+  const insertResult = await pool.query(
+    'INSERT INTO tasks (title, user_id) VALUES ($1, $2) RETURNING *',
+    [title, request.userId]
+  );
+  response.status(201).json(insertResult.rows[0]);
+});
+
+app.get('/api/tasks/:id', checkToken, async (request, response) => {
+  const id = Number(request.params.id);
+
+  if (!Number.isInteger(id)) {
+    return response.status(400).json({ error: 'malformatted id' });
+  }
+
+  const result = await pool.query(
+    'SELECT * FROM tasks WHERE id = $1 AND user_id = $2',
+    [id, request.userId]
+  );
+  const task = result.rows[0];
+
+  if (!task) {
+    return response.status(404).json({ error: 'task not found' });
+  }
+  response.json(task);
+});
+
+const updateTaskSchema = z.object({
+  title: z.string().min(1),
+  done: z.boolean(),
+});
+
+app.put('/api/tasks/:id', checkToken, async (request, response) => {
+  const id = Number(request.params.id);
+
+  if (!Number.isInteger(id)) {
+    return response.status(400).json({ error: 'malformatted id' });
+  }
+
+  const result = updateTaskSchema.safeParse(request.body);
+
+  if (result.error) {
+    return response.status(400).json({ error: 'title is required and done must be true or false' });
+  }
+
+  const { title, done } = result.data;
+
+  const updateResult = await pool.query(
+    'UPDATE tasks SET title = $1, done = $2 WHERE id = $3 AND user_id = $4 RETURNING *',
+    [title, done, id, request.userId]
+  );
+  const task = updateResult.rows[0];
+
+  if (!task) {
+    return response.status(404).json({ error: 'task not found' });
+  }
+  response.json(task);
+});
+
+app.delete('/api/tasks/:id', checkToken, async (request, response) => {
+  const id = Number(request.params.id);
+
+  if (!Number.isInteger(id)) {
+    return response.status(400).json({ error: 'malformatted id' });
+  }
+
+  const result = await pool.query(
+    'DELETE FROM tasks WHERE id = $1 AND user_id = $2',
+    [id, request.userId]
+  );
+
+  if (result.rowCount === 0) {
+    return response.status(404).json({ error: 'task not found' });
+  }
+
+  response.status(204).end();
+});
+
 const unknownEndpoint = (request, response) => {
   response.status(404).json({ error: 'unknown endpoint' });
 };
