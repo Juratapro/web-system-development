@@ -77,6 +77,34 @@ app.post('/login', async (request, response) => {
   response.status(200).json({ token, username: user.username });
 });
 
+const tokenExtractor = (request, response, next) => {
+  const authorization = request.get('authorization');
+
+  if (!authorization || !authorization.startsWith('Bearer ')) {
+    return response.status(401).json({ error: 'token missing' });
+  }
+
+  const token = authorization.replace('Bearer ', '');
+
+  try {
+    request.user = jwt.verify(token, process.env.SECRET);
+  } catch (error) {
+    return response.status(401).json({ error: 'token invalid' });
+  }
+
+  next();
+};
+
+app.get('/profile', tokenExtractor, (request, response) => {
+  const user = users.find((user) => user.id === request.user.id);
+
+  if (!user) {
+    return response.status(401).json({ error: 'token invalid' });
+  }
+
+  response.status(200).json({ id: user.id, username: user.username });
+});
+
 const PORT = 3000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
