@@ -94,7 +94,7 @@ const checkToken = (request, response, next) => {
 
 app.get('/api/tasks', checkToken, async (request, response) => {
   const result = await pool.query(
-    'SELECT * FROM tasks WHERE user_id = $1',
+    'SELECT * FROM tasks WHERE user_id = $1 ORDER BY id',
     [request.userId]
   );
 
@@ -102,7 +102,7 @@ app.get('/api/tasks', checkToken, async (request, response) => {
 });
 
 const taskSchema = z.object({
-  title: z.string().min(1),
+  title: z.string().trim().min(1),
 });
 
 app.post('/api/tasks', checkToken, async (request, response) => {
@@ -140,7 +140,7 @@ app.get('/api/tasks/:id', checkToken, async (request, response) => {
 });
 
 const updateTaskSchema = z.object({
-  title: z.string().min(1),
+  title: z.string().trim().min(1),
   done: z.boolean(),
 });
 
