@@ -53,7 +53,7 @@ app.post('/signup', async (request, response) => {
 });
 
 app.post('/login', async (request, response) => {
-  const { username, password } = request.body;
+  const { username, password } = request.body || {};
 
   const user = users.find((user) => user.username === username);
 
@@ -104,6 +104,24 @@ app.get('/profile', tokenExtractor, (request, response) => {
 
   response.status(200).json({ id: user.id, username: user.username });
 });
+
+const unknownEndpoint = (request, response) => {
+  response.status(404).json({ error: 'unknown endpoint' });
+};
+
+app.use(unknownEndpoint);
+
+const errorHandler = (error, request, response, next) => {
+  console.log(error.message);
+
+  if (error instanceof SyntaxError) {
+    return response.status(400).json({ error: 'malformatted JSON' });
+  }
+
+  response.status(500).json({ error: 'something went wrong' });
+};
+
+app.use(errorHandler);
 
 const PORT = 3000;
 app.listen(PORT, () => {
