@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 
 const app = express();
@@ -49,6 +50,31 @@ app.post('/signup', async (request, response) => {
   users.push(user);
 
   response.status(201).json({ id: user.id, username: user.username });
+});
+
+app.post('/login', async (request, response) => {
+  const { username, password } = request.body;
+
+  const user = users.find((user) => user.username === username);
+
+  if (!user) {
+    return response.status(401).json({ error: 'invalid username or password' });
+  }
+
+  const passwordCorrect = await bcrypt.compare(String(password), user.passwordHash);
+
+  if (!passwordCorrect) {
+    return response.status(401).json({ error: 'invalid username or password' });
+  }
+
+  const userForToken = {
+    id: user.id,
+    username: user.username,
+  };
+
+  const token = jwt.sign(userForToken, process.env.SECRET, { expiresIn: 60 * 60 });
+
+  response.status(200).json({ token, username: user.username });
 });
 
 const PORT = 3000;
